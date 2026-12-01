@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="accent">#86E8BD</color>
+    <color name="setup_background">#101A16</color>
+    <color name="setup_surface">#1A2A23</color>
+    <color name="setup_text">#EAF5EE</color>
+    <color name="setup_secondary_text">#ABC2B6</color>
+    <color name="setup_button_text">#102A20</color>
+</resources>

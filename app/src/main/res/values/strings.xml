@@ -1,34 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Scanify</string>
+    <string name="intro">Screen search with Google Lens.</string>
+    <string name="more_options">More options</string>
 
-    <string name="title">Scanify</string>
-    <string name="subtitle">Hold Home → screenshot → Google Lens.</string>
-    <string name="intro">Hold Home. The system gives Scanify a screenshot of the current screen, and Scanify opens Google Lens with it. Android 11 or newer.</string>
+    <string name="setup_assistant">Set up your assistant</string>
+    <string name="select_assistant_hint">Select Scanify under Digital assistant.</string>
+    <string name="reselect_assistant_hint">Reselect Scanify under Digital assistant.</string>
+    <string name="open_assistant_settings">Open assistant settings</string>
+    <string name="install_lens">Install Google Lens</string>
+    <string name="enable_lens">Enable Google Lens</string>
+    <string name="update_lens">Update Google Lens</string>
+    <string name="update_lens_hint">This version can’t open Scanify screenshots.</string>
+    <string name="open_google_play">Open Google Play</string>
+    <string name="lens_app_settings">Open Lens settings</string>
+    <string name="setup_ready">Ready to scan</string>
+    <string name="assistant_shortcut_hint">Hold Home or swipe in from a bottom corner if your phone supports the assistant gesture.</string>
+    <string name="privacy_summary">Google processes images used for Lens searches.</string>
 
-    <string name="step_assistant">1 · Assistant</string>
-    <string name="status_assistant_on">Scanify is the default assistant</string>
-    <string name="status_assistant_off">Not the default assistant</string>
-    <string name="status_voice_on">Voice session: selected</string>
-    <string name="status_voice_off">Voice session: not selected — retap Set as assistant</string>
-    <string name="set_assistant">Set as assistant</string>
-    <string name="step_assistant_hint">Tap Set as assistant to open the system assistant settings. Choose Scanify under Digital assistant app; the Voice session line should read selected.</string>
-
-    <string name="step_lens">2 · Google Lens</string>
-    <string name="status_lens_on">Installed</string>
-    <string name="status_lens_off">Not installed</string>
-    <string name="step_lens_hint">The screenshot is shared directly to the installed Google Lens app.</string>
-
-    <string name="test">How to test the voice path</string>
-    <string name="privacy">The screenshot is encoded in memory and streamed to Google Lens. Scanify does not write a screenshot file or upload anything.</string>
+    <string name="about_scanify">About Scanify</string>
+    <string name="privacy_details">Scanify holds screenshots briefly in memory and shares them with Google Lens. Google processes images used for Lens searches.</string>
     <string name="disclaimer">Scanify is an unofficial, independent app. It is not affiliated with, endorsed by, or sponsored by Google. Google Lens, Google Assistant, Android, and Gemini are trademarks of Google LLC.</string>
 
-    <string name="save_failed">Could not save the screenshot</string>
-    <string name="share_failed">Could not open Google Lens</string>
-    <string name="share_screenshot">Share screenshot</string>
-    <string name="hold_home_to_test">Hold Home to test. The system opens Scanify\'s voice session and hands it the screenshot.</string>
-    <string name="activity_path_no_voice">MIUI launched the activity path, not the voice session. Check Scanify\'s Voice session setting.</string>
-    <string name="voice_no_screenshot">Voice session ran, but the system did not send a screenshot.</string>
+    <string name="encode_failed">Could not prepare the screenshot. Try the assistant shortcut again.</string>
+    <string name="share_failed">Could not open Google Lens. Try the assistant shortcut again.</string>
+    <string name="lens_unavailable">Google Lens is unavailable. Open Scanify to fix Lens setup.</string>
+    <string name="could_not_open_page">This page could not be opened on your phone.</string>
+    <string name="activity_path_no_voice">Screen capture is unavailable. Reselect Scanify in your phone’s assistant settings.</string>
+    <string name="voice_no_screenshot">Android did not provide a screenshot. Check “Use screenshot” in your assistant settings or try another screen.</string>
+
+    <string name="boot_reminder">Reboot reminder</string>
+    <string name="boot_reminder_explanation">Get one notification if Scanify is no longer your assistant after restarting your phone.</string>
+    <string name="reminder_notifications_blocked">Android is blocking the reboot reminder. Allow Scanify notifications in Settings.</string>
+    <string name="notification_settings">Notification settings</string>
+    <string name="turn_on">Turn on</string>
+    <string name="turn_off">Turn off</string>
     <string name="notification_channel">Assistant</string>
     <string name="notification_title">Scanify is not the assistant</string>
     <string name="notification_text">Tap to reselect Scanify as the digital assistant.</string>

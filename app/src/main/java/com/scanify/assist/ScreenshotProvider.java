@@ -2,36 +2,57 @@ package com.scanify.assist;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
 import android.provider.OpenableColumns;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.util.List;
+import java.util.UUID;
 
 /**
- * Read-only, memory-backed provider for the current screenshot. No screenshot
- * file is written; each open receives a fresh pipe over the same encoded bytes,
- * because Lens opens the URI more than once.
+ * Read-only provider for short-lived captures. Each open gets a fresh pipe so
+ * Lens can read the same capture more than once.
  */
 public class ScreenshotProvider extends ContentProvider {
     private static final String AUTHORITY = "com.scanify.assist.screenshots";
     private static final String FILE_NAME = "screen.png";
 
-    private static volatile byte[] screenshot;
+    private static final ScreenshotStore CAPTURES = new ScreenshotStore();
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
-    public static Uri uri() {
+    private static Uri uriFor(String id) {
         return new Uri.Builder()
                 .scheme("content")
                 .authority(AUTHORITY)
+                .appendPath(id)
                 .appendPath(FILE_NAME)
                 .build();
     }
 
-    static void setScreenshot(byte[] png) {
-        screenshot = png;
+    static Uri publish(Context context, byte[] png) {
+        Context app = context.getApplicationContext();
+        String id = UUID.randomUUID().toString();
+        Uri uri = uriFor(id);
+        String evicted = CAPTURES.put(id, png, SystemClock.elapsedRealtime());
+        if (evicted != null) {
+            app.revokeUriPermission(uriFor(evicted), Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        }
+        MAIN.postDelayed(() -> release(app, uri), ScreenshotStore.RETENTION_MS);
+        return uri;
+    }
+
+    static void release(Context context, Uri uri) {
+        CAPTURES.remove(captureId(uri));
+        context.revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
     }
 
     @Override
@@ -42,20 +63,20 @@ public class ScreenshotProvider extends ContentProvider {
     @Override
     public Cursor query(Uri uri, String[] projection, String selection,
                         String[] selectionArgs, String sortOrder) {
-        check(uri);
-        byte[] png = screenshot;
+        byte[] png = captureBytes(uri);
         String[] columns = projection != null
                 ? projection
                 : new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE};
         MatrixCursor cursor = new MatrixCursor(columns, 1);
+        if (png == null) {
+            return cursor;
+        }
         Object[] row = new Object[columns.length];
         for (int i = 0; i < columns.length; i++) {
             if (OpenableColumns.DISPLAY_NAME.equals(columns[i])) {
                 row[i] = FILE_NAME;
             } else if (OpenableColumns.SIZE.equals(columns[i])) {
-                row[i] = png == null ? 0 : png.length;
-            } else {
-                row[i] = null;
+                row[i] = png.length;
             }
         }
         cursor.addRow(row);
@@ -64,7 +85,7 @@ public class ScreenshotProvider extends ContentProvider {
 
     @Override
     public String getType(Uri uri) {
-        check(uri);
+        captureId(uri);
         return "image/png";
     }
 
@@ -85,13 +106,12 @@ public class ScreenshotProvider extends ContentProvider {
 
     @Override
     public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
-        check(uri);
-        if (!mode.startsWith("r")) {
+        if (!"r".equals(mode)) {
             throw new FileNotFoundException("Read-only provider");
         }
-        byte[] png = screenshot;
+        byte[] png = captureBytes(uri);
         if (png == null) {
-            throw new FileNotFoundException("No screenshot available");
+            throw new FileNotFoundException("Screenshot unavailable or expired");
         }
 
         try {
@@ -112,11 +132,16 @@ public class ScreenshotProvider extends ContentProvider {
         }
     }
 
-    private void check(Uri uri) {
-        if (!AUTHORITY.equals(uri.getAuthority())
-                || uri.getPathSegments().size() != 1
-                || !FILE_NAME.equals(uri.getPathSegments().get(0))) {
+    private static byte[] captureBytes(Uri uri) {
+        return CAPTURES.get(captureId(uri), SystemClock.elapsedRealtime());
+    }
+
+    private static String captureId(Uri uri) {
+        List<String> path = uri.getPathSegments();
+        if (!"content".equals(uri.getScheme()) || !AUTHORITY.equals(uri.getAuthority())
+                || path.size() != 2 || !FILE_NAME.equals(path.get(1))) {
             throw new IllegalArgumentException("Unknown URI: " + uri);
         }
+        return path.get(0);
     }
 }

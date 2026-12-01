@@ -1,22 +1,25 @@
 package com.scanify.assist;
 
+import android.Manifest;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.provider.Settings;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Build;
 
 /**
- * After a reboot, remind the user if MIUI has fallen back to Google.
- * This cannot rewrite the assistant setting without privileged access.
+ * Posts an opt-in reminder when the device reboots with another assistant selected.
  */
 public class BootReceiver extends BroadcastReceiver {
     private static final String CHANNEL_ID = "assistant";
     private static final int NOTIFICATION_ID = 1;
+    private static final String KEY_ENABLED = "enabled";
+    private static final String KEY_NOTIFIED = "notified";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -28,27 +31,59 @@ public class BootReceiver extends BroadcastReceiver {
                 && !"android.intent.action.QUICKBOOT_POWERON".equals(action)) {
             return;
         }
-        if (isVoiceServiceSelected(context)) {
+        if (!isEnabled(context) || ScanifyVoiceInteractionService.isSelected(context)
+                || preferences(context).getBoolean(KEY_NOTIFIED, false)) {
             return;
         }
         showReminder(context);
     }
 
-    private boolean isVoiceServiceSelected(Context context) {
-        String value = Settings.Secure.getString(
-                context.getContentResolver(), "voice_interaction_service");
-        if (value == null) {
+    static boolean isEnabled(Context context) {
+        return preferences(context).getBoolean(KEY_ENABLED, false);
+    }
+
+    static void setEnabled(Context context, boolean enabled) {
+        preferences(context).edit().putBoolean(KEY_ENABLED, enabled).remove(KEY_NOTIFIED).apply();
+        if (!enabled) {
+            cancelReminder(context);
+        }
+    }
+
+    static void assistantSelected(Context context) {
+        if (preferences(context).getBoolean(KEY_NOTIFIED, false)) {
+            preferences(context).edit().remove(KEY_NOTIFIED).apply();
+            cancelReminder(context);
+        }
+    }
+
+    static boolean notificationsAvailable(Context context) {
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager == null || !manager.areNotificationsEnabled()) {
             return false;
         }
-        ComponentName expected = new ComponentName(context, ScanifyVoiceInteractionService.class);
-        return expected.equals(ComponentName.unflattenFromString(value));
+        NotificationChannel channel = manager.getNotificationChannel(CHANNEL_ID);
+        return channel == null || channel.getImportance() != NotificationManager.IMPORTANCE_NONE;
+    }
+
+    private static SharedPreferences preferences(Context context) {
+        return context.getSharedPreferences("assistant_reminder", Context.MODE_PRIVATE);
+    }
+
+    private static void cancelReminder(Context context) {
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager != null) {
+            manager.cancel(NOTIFICATION_ID);
+        }
     }
 
     private void showReminder(Context context) {
-        NotificationManager manager = context.getSystemService(NotificationManager.class);
-        if (manager == null) {
+        if (!notificationsAvailable(context)
+                || (Build.VERSION.SDK_INT >= 33
+                    && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED)) {
             return;
         }
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
 
         NotificationChannel channel = new NotificationChannel(
                 CHANNEL_ID,
@@ -72,5 +107,6 @@ public class BootReceiver extends BroadcastReceiver {
                 .setAutoCancel(true)
                 .build();
         manager.notify(NOTIFICATION_ID, notification);
+        preferences(context).edit().putBoolean(KEY_NOTIFIED, true).apply();
     }
 }

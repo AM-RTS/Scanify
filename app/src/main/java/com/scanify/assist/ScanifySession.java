@@ -3,7 +3,6 @@ package com.scanify.assist;
 import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
-import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
@@ -29,7 +28,7 @@ public class ScanifySession extends VoiceInteractionSession {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable timeoutRunnable = this::noScreenshot;
-    private volatile boolean hidden;
+    private Object activeInvocation;
     private long shownAt;
     private boolean handled;
 
@@ -47,7 +46,7 @@ public class ScanifySession extends VoiceInteractionSession {
         super.onShow(args, showFlags);
         Log.i(TAG, "voice session shown, flags=" + showFlags);
         shownAt = SystemClock.uptimeMillis();
-        hidden = false;
+        activeInvocation = new Object();
         handled = false;
         handler.removeCallbacks(timeoutRunnable);
         makeWindowInvisible();
@@ -55,6 +54,8 @@ public class ScanifySession extends VoiceInteractionSession {
         if ((showFlags & SHOW_WITH_SCREENSHOT) == 0) {
             Log.w(TAG, "system screenshot was not requested");
             noScreenshot();
+        } else if (!CaptureFlow.isLensAvailable(getContext())) {
+            fail(R.string.lens_unavailable);
         } else {
             handler.postDelayed(timeoutRunnable, SCREENSHOT_TIMEOUT_MS);
         }
@@ -67,7 +68,7 @@ public class ScanifySession extends VoiceInteractionSession {
                 + (screenshot == null ? "null" : screenshot.getWidth() + "x" + screenshot.getHeight())
                 + " (+" + (shotAt - shownAt) + "ms)");
 
-        if (handled) {
+        if (activeInvocation == null || handled) {
             if (screenshot != null) {
                 screenshot.recycle();
             }
@@ -81,66 +82,83 @@ public class ScanifySession extends VoiceInteractionSession {
         handled = true;
         handler.removeCallbacks(timeoutRunnable);
 
-        final Bitmap bitmap = screenshot;
+        Object invocation = activeInvocation;
         new Thread(() -> {
-            byte[] png = CaptureFlow.encodeScreenshot(bitmap);
-            bitmap.recycle();
-            long savedAt = SystemClock.uptimeMillis();
-            getContext().getMainExecutor().execute(() -> {
-                if (png == null) {
-                    Toast.makeText(getContext(), R.string.save_failed, Toast.LENGTH_LONG).show();
-                    finish();
-                    return;
-                }
-                if (hidden) {
-                    finish();
-                    return;
-                }
-                ScreenshotProvider.setScreenshot(png);
-                Log.i(TAG, "screenshot encoded in " + (savedAt - shotAt) + "ms");
-                launchLens(ScreenshotProvider.uri());
-            });
+            byte[] png = encodeAndRecycle(screenshot);
+            long encodeTime = SystemClock.uptimeMillis() - shotAt;
+            handler.post(() -> onEncoded(invocation, png, encodeTime));
         }, "scanify-encode").start();
+    }
+
+    private byte[] encodeAndRecycle(Bitmap screenshot) {
+        try {
+            return CaptureFlow.encodeScreenshot(screenshot);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Screenshot encoding failed", e);
+            return null;
+        } finally {
+            screenshot.recycle();
+        }
+    }
+
+    private void onEncoded(Object invocation, byte[] png, long encodeTime) {
+        if (invocation != activeInvocation) {
+            return;
+        }
+        if (png == null) {
+            fail(R.string.encode_failed);
+            return;
+        }
+
+        Log.i(TAG, "screenshot encoded in " + encodeTime + "ms");
+        launchLens(ScreenshotProvider.publish(getContext(), png));
     }
 
     @Override
     public void onHide() {
-        hidden = true;
-        handler.removeCallbacks(timeoutRunnable);
+        invalidateCapture();
         super.onHide();
     }
 
+    @Override
+    public void onDestroy() {
+        invalidateCapture();
+        super.onDestroy();
+    }
+
+    private void invalidateCapture() {
+        activeInvocation = null;
+        handler.removeCallbacks(timeoutRunnable);
+    }
+
     private void launchLens(Uri uri) {
-        Intent send = CaptureFlow.lensIntent(uri);
-        send.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
-            startAssistantActivity(send);
+            startAssistantActivity(CaptureFlow.lensIntent(uri));
         } catch (ActivityNotFoundException e) {
-            try {
-                Intent chooser = CaptureFlow.chooserIntent(getContext(), uri);
-                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startAssistantActivity(chooser);
-            } catch (RuntimeException chooserFailure) {
-                Toast.makeText(getContext(), R.string.share_failed, Toast.LENGTH_LONG).show();
-            }
+            ScreenshotProvider.release(getContext(), uri);
+            fail(R.string.lens_unavailable);
+            return;
         } catch (RuntimeException e) {
-            try {
-                getContext().startActivity(send);
-            } catch (RuntimeException ignored) {
-                Toast.makeText(getContext(), R.string.share_failed, Toast.LENGTH_LONG).show();
-            }
+            ScreenshotProvider.release(getContext(), uri);
+            Log.w(TAG, "Lens launch failed", e);
+            fail(R.string.share_failed);
+            return;
         }
+        invalidateCapture();
         finish();
     }
 
     private void noScreenshot() {
-        if (handled) {
+        if (activeInvocation == null || handled) {
             return;
         }
-        handled = true;
-        handler.removeCallbacks(timeoutRunnable);
         Log.i(TAG, "no system screenshot");
-        Toast.makeText(getContext(), R.string.voice_no_screenshot, Toast.LENGTH_LONG).show();
+        fail(R.string.voice_no_screenshot);
+    }
+
+    private void fail(int message) {
+        Toast.makeText(getContext(), message, Toast.LENGTH_LONG).show();
+        invalidateCapture();
         finish();
     }
 

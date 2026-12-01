@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="accent">#1F9D8F</color>
-    <color name="ic_launcher_background">#0B3D3A</color>
+    <color name="accent">#18644F</color>
+    <color name="ic_launcher_background">#143F34</color>
+    <color name="setup_background">#F2F7F4</color>
+    <color name="setup_surface">#FFFFFF</color>
+    <color name="setup_text">#132C23</color>
+    <color name="setup_secondary_text">#465E54</color>
+    <color name="setup_button_text">#FFFFFF</color>
 </resources>

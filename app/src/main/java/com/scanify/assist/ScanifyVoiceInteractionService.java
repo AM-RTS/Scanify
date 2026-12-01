@@ -1,5 +1,7 @@
 package com.scanify.assist;
 
+import android.content.ComponentName;
+import android.content.Context;
 import android.service.voice.VoiceInteractionService;
 import android.util.Log;
 
@@ -10,22 +12,19 @@ import android.util.Log;
  */
 public class ScanifyVoiceInteractionService extends VoiceInteractionService {
     private static final String TAG = "Scanify";
-    private static volatile boolean ready;
-
-    public static boolean isReady() {
-        return ready;
+    static boolean isSelected(Context context) {
+        return isActiveService(context, new ComponentName(context, ScanifyVoiceInteractionService.class));
     }
 
     @Override
     public void onReady() {
         super.onReady();
-        ready = true;
+        BootReceiver.assistantSelected(this);
         Log.i(TAG, "VoiceInteractionService ready");
     }
 
     @Override
     public void onShutdown() {
-        ready = false;
         super.onShutdown();
         Log.i(TAG, "VoiceInteractionService shutdown");
     }

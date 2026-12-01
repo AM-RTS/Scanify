@@ -3,6 +3,7 @@ package com.scanify.assist;
 import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.net.Uri;
 
@@ -22,22 +23,20 @@ final class CaptureFlow {
         return out.toByteArray();
     }
 
+    static boolean isLensAvailable(Context context) {
+        return context.getPackageManager().resolveActivity(lensIntent(),
+                PackageManager.MATCH_DEFAULT_ONLY) != null;
+    }
+
     static Intent lensIntent(Uri uri) {
-        Intent send = sendIntent(uri);
-        send.setPackage(LENS_PACKAGE);
-        return send;
-    }
-
-    static Intent chooserIntent(Context context, Uri uri) {
-        return Intent.createChooser(sendIntent(uri), context.getString(R.string.share_screenshot));
-    }
-
-    private static Intent sendIntent(Uri uri) {
-        Intent send = new Intent(Intent.ACTION_SEND);
-        send.setType("image/png");
+        Intent send = lensIntent();
         send.putExtra(Intent.EXTRA_STREAM, uri);
         send.setClipData(ClipData.newRawUri("screenshot", uri));
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         return send;
+    }
+
+    private static Intent lensIntent() {
+        return new Intent(Intent.ACTION_SEND).setType("image/png").setPackage(LENS_PACKAGE);
     }
 }

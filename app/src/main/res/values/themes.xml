@@ -2,6 +2,7 @@
 <resources>
     <style name="Theme.Scanify" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowBackground">@color/setup_background</item>
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
     </style>
